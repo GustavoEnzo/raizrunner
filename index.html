@@ -1,0 +1,2007 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Raiz Runner - Corrida & Quiz de Raiz Quadrada</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&display=swap" rel="stylesheet">
+    <style>
+        /* Estilo Clássico Flash Game: Vetorial, Contornos Escuros e Cores Vibrantes */
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+        body {
+            font-family: 'Fredoka', sans-serif;
+            background-color: #0f172a;
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            width: 100vw;
+            height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        #game-wrapper {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            max-width: 920px;
+            background: #38bdf8;
+            overflow: hidden;
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.65);
+        }
+        @media (min-width: 921px) {
+            #game-wrapper {
+                height: 92vh;
+                border-radius: 24px;
+                border: 5px solid #1e293b;
+            }
+        }
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+        /* Botões Estilo Flash Vetorial */
+        .flash-btn {
+            border: 3px solid #1e293b;
+            box-shadow: 0 5px 0 #1e293b;
+            transition: transform 0.08s ease, box-shadow 0.08s ease, filter 0.15s ease;
+            cursor: pointer;
+            touch-action: manipulation;
+        }
+        .flash-btn:hover:not(:disabled) {
+            filter: brightness(1.06);
+            transform: translateY(-1px);
+            box-shadow: 0 6px 0 #1e293b;
+        }
+        .flash-btn:active:not(:disabled) {
+            transform: translateY(4px);
+            box-shadow: 0 1px 0 #1e293b;
+        }
+        .flash-btn:disabled {
+            opacity: 0.45;
+            cursor: not-allowed;
+            box-shadow: 0 2px 0 #1e293b;
+        }
+        .flash-card {
+            border: 4px solid #1e293b;
+            box-shadow: 0 8px 0 rgba(30, 41, 59, 0.25);
+        }
+        .diff-selected {
+            outline: 4px solid #1e293b;
+            outline-offset: 2px;
+            transform: translateY(-2px);
+        }
+        @keyframes floatSlow {
+            0%, 100% { transform: translateY(0px); }
+            50% { transform: translateY(-5px); }
+        }
+        .animate-float {
+            animation: floatSlow 2.4s ease-in-out infinite;
+        }
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            20% { transform: translateX(-8px); }
+            40% { transform: translateX(8px); }
+            60% { transform: translateX(-6px); }
+            80% { transform: translateX(6px); }
+        }
+        .animate-shake {
+            animation: shake 0.35s ease-in-out;
+        }
+    </style>
+</head>
+<body>
+
+<div id="game-wrapper">
+    <!-- Canvas Principal da Corrida -->
+    <canvas id="gameCanvas"></canvas>
+
+    <!-- HUD SUPERIOR (Visível apenas durante a corrida) -->
+    <div id="hud-top" class="hidden absolute top-0 left-0 right-0 p-3 sm:p-4 flex flex-col gap-2 pointer-events-none z-20">
+        <div class="flex items-center justify-between gap-2">
+            <!-- Vidas e Poder Equipado -->
+            <div class="flex items-center gap-2 bg-white/95 px-3 py-1.5 rounded-2xl border-[3px] border-slate-800 shadow-sm pointer-events-auto">
+                <div id="hud-hearts" class="flex items-center gap-1 text-base sm:text-xl"></div>
+                <div id="hud-active-power" class="hidden ml-1 pl-2 border-l-2 border-slate-300 text-xs font-bold text-indigo-600 flex items-center gap-1"></div>
+            </div>
+
+            <!-- Dificuldade e Fase Atual -->
+            <div class="bg-slate-800 text-white px-3.5 py-1.5 rounded-2xl text-xs sm:text-sm font-bold tracking-wide shadow">
+                <span id="hud-diff-label" class="text-amber-300">FÁCIL</span> • FASE <span id="hud-level-label">1/10</span>
+            </div>
+
+            <!-- Som e Sair -->
+            <div class="flex items-center gap-2 pointer-events-auto">
+                <button type="button" id="btn-mute-hud" class="flash-btn bg-white text-slate-800 w-10 h-10 rounded-xl flex items-center justify-center font-bold text-lg" title="Alternar Som">
+                    🔊
+                </button>
+                <button type="button" id="btn-exit-run" class="flash-btn bg-rose-500 text-white px-3 h-10 rounded-xl flex items-center justify-center font-bold text-xs sm:text-sm">
+                    SAIR
+                </button>
+            </div>
+        </div>
+
+        <!-- Barra de Progresso até o Chefão -->
+        <div class="w-full max-w-md mx-auto bg-white/95 p-1.5 rounded-full border-[3px] border-slate-800 shadow-sm">
+            <div class="relative w-full h-3.5 bg-slate-200 rounded-full overflow-hidden">
+                <div id="hud-progress-bar" class="h-full bg-gradient-to-r from-emerald-400 to-teal-500 rounded-full transition-all duration-75" style="width: 0%;"></div>
+            </div>
+            <div class="flex justify-between items-center px-2 mt-0.5 text-[11px] font-bold text-slate-700">
+                <span>INÍCIO</span>
+                <span id="hud-distance-text">0%</span>
+                <span class="text-rose-600 flex items-center gap-1">👾 CHEFÃO</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- CONTROLES NA TELA (Setas Esquerda/Direita + Pular/Deslizar) -->
+    <div id="touch-controls" class="hidden absolute bottom-4 left-0 right-0 px-4 sm:px-8 flex items-end justify-between pointer-events-none z-20">
+        <!-- Canto Inferior Esquerdo: Setas ◀ e ▶ -->
+        <div class="pointer-events-auto flex items-center gap-3 sm:gap-4">
+            <button type="button" id="btn-left" class="flash-btn w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-amber-400 text-slate-900 font-extrabold text-2xl sm:text-3xl flex items-center justify-center shadow-lg" aria-label="Faixa Esquerda">
+                ◀
+            </button>
+            <button type="button" id="btn-right" class="flash-btn w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-amber-400 text-slate-900 font-extrabold text-2xl sm:text-3xl flex items-center justify-center shadow-lg" aria-label="Faixa Direita">
+                ▶
+            </button>
+        </div>
+
+        <!-- Canto Inferior Direito: ▲ PULAR e ▼ DESLIZAR -->
+        <div class="pointer-events-auto flex flex-col gap-2.5">
+            <button type="button" id="btn-jump" class="flash-btn w-20 h-14 sm:w-24 sm:h-16 rounded-2xl bg-emerald-400 text-slate-900 font-extrabold text-xs sm:text-sm flex flex-col items-center justify-center shadow-lg" aria-label="Pular">
+                <span class="text-xl sm:text-2xl leading-none">▲</span>
+                <span>PULAR</span>
+            </button>
+            <button type="button" id="btn-slide" class="flash-btn w-20 h-14 sm:w-24 sm:h-16 rounded-2xl bg-sky-400 text-slate-900 font-extrabold text-xs sm:text-sm flex flex-col items-center justify-center shadow-lg" aria-label="Deslizar">
+                <span class="text-xl sm:text-2xl leading-none">▼</span>
+                <span>DESLIZAR</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- TELA 1: MENU PRINCIPAL -->
+    <div id="screen-menu" class="absolute inset-0 bg-gradient-to-b from-sky-400 via-sky-300 to-emerald-200 flex flex-col items-center justify-between p-4 sm:p-6 overflow-y-auto z-30">
+        <!-- Barra Superior do Menu -->
+        <div class="w-full flex justify-between items-center max-w-xl">
+            <div class="bg-white/95 px-3 py-1 rounded-full border-2 border-slate-800 text-xs font-bold text-slate-700">
+                FLASH ARCADE • 40 FASES
+            </div>
+            <button type="button" id="btn-mute-menu" class="flash-btn bg-white text-slate-800 w-10 h-10 rounded-xl flex items-center justify-center text-lg" title="Alternar Som">
+                🔊
+            </button>
+        </div>
+
+        <!-- Título do Jogo -->
+        <div class="text-center my-2 animate-float">
+            <div class="inline-flex items-center justify-center bg-amber-400 text-slate-900 px-4 py-1 rounded-full border-[3px] border-slate-800 font-extrabold text-xs sm:text-sm mb-1.5 shadow">
+                DESAFIO DE RAIZ QUADRADA (√)
+            </div>
+            <h1 class="text-4xl sm:text-6xl font-extrabold text-white tracking-tight" style="text-shadow: 0 4px 0 #1e293b, -2px -2px 0 #1e293b, 2px -2px 0 #1e293b, -2px 2px 0 #1e293b, 2px 2px 0 #1e293b;">
+                RAIZ <span class="text-amber-300">RUNNER</span>
+            </h1>
+            <p class="text-slate-800 font-bold text-xs sm:text-sm mt-1">Desvie dos obstáculos em 12s e derrote o chefão na matemática!</p>
+        </div>
+
+        <!-- Card Principal de Seleção -->
+        <div class="flash-card bg-white w-full max-w-xl rounded-3xl p-4 sm:p-6 flex flex-col gap-4">
+            <!-- Passo 1: Dificuldade -->
+            <div>
+                <h2 class="text-xs sm:text-sm font-extrabold text-slate-700 uppercase tracking-wider mb-2 flex items-center gap-2">
+                    <span class="bg-slate-800 text-white w-6 h-6 rounded-full inline-flex items-center justify-center text-xs">1</span>
+                    Escolha a Dificuldade
+                </h2>
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-2" id="difficulty-buttons">
+                    <button type="button" data-diff="facil" class="diff-btn flash-btn py-2.5 px-2 rounded-2xl font-extrabold text-sm bg-emerald-400 text-slate-900">
+                        🌱 FÁCIL
+                    </button>
+                    <button type="button" data-diff="normal" class="diff-btn flash-btn py-2.5 px-2 rounded-2xl font-extrabold text-sm bg-sky-400 text-slate-900">
+                        ⚡ NORMAL
+                    </button>
+                    <button type="button" data-diff="profissional" class="diff-btn flash-btn py-2.5 px-2 rounded-2xl font-extrabold text-sm bg-amber-400 text-slate-900">
+                        🔥 PRO
+                    </button>
+                    <button type="button" data-diff="hardcore" class="diff-btn flash-btn py-2.5 px-2 rounded-2xl font-extrabold text-sm bg-rose-500 text-white">
+                        💀 HARDCORE
+                    </button>
+                </div>
+                <p id="diff-description" class="text-xs text-slate-600 font-semibold mt-2 bg-slate-100 p-2 rounded-xl border border-slate-200">
+                    Raízes exatas simples (√4 até √144) e velocidade moderada.
+                </p>
+            </div>
+
+            <!-- Passo 2: Fases 1 a 10 -->
+            <div>
+                <div class="flex items-center justify-between mb-2">
+                    <h2 class="text-xs sm:text-sm font-extrabold text-slate-700 uppercase tracking-wider flex items-center gap-2">
+                        <span class="bg-slate-800 text-white w-6 h-6 rounded-full inline-flex items-center justify-center text-xs">2</span>
+                        Selecione a Fase (1 a 10)
+                    </h2>
+                    <span id="unlocked-counter" class="text-xs font-bold text-indigo-600 bg-indigo-50 px-2.5 py-0.5 rounded-full border border-indigo-200">
+                        1/10 Desbloqueadas
+                    </span>
+                </div>
+                <div id="levels-grid" class="grid grid-cols-5 gap-2 sm:gap-2.5"></div>
+            </div>
+
+            <!-- Banner de Poder Equipado -->
+            <div id="menu-power-banner" class="hidden bg-indigo-50 border-2 border-indigo-300 rounded-2xl p-2.5 flex items-center justify-between">
+                <div class="flex items-center gap-2">
+                    <span id="menu-power-icon" class="text-2xl">🛡️</span>
+                    <div>
+                        <div class="text-[11px] font-bold text-indigo-500 uppercase">Poder Equipado</div>
+                        <div id="menu-power-name" class="text-xs sm:text-sm font-extrabold text-slate-800">Escudo de Energia</div>
+                    </div>
+                </div>
+                <span class="text-xs font-bold text-indigo-600 bg-white px-2.5 py-1 rounded-lg border border-indigo-200">Ativo!</span>
+            </div>
+
+            <!-- Botão Jogar -->
+            <button type="button" id="btn-start-game" class="flash-btn w-full py-3.5 rounded-2xl bg-gradient-to-r from-emerald-400 to-teal-400 text-slate-900 font-extrabold text-lg sm:text-xl tracking-wide flex items-center justify-center gap-2">
+                ▶ JOGAR FASE <span id="btn-start-lvl-num">1</span>
+            </button>
+        </div>
+
+        <!-- Dica de Controles -->
+        <div class="text-center text-xs font-bold text-slate-800/85 max-w-md">
+            Teclado: ◀ ▶ (faixas), ▲/W/Espaço (pular), ▼/S (deslizar) • Mobile: Botões na tela
+        </div>
+    </div>
+
+    <!-- TELA 2: QUIZ DO CHEFÃO (3 PERGUNTAS, MÍNIMO 2 ACERTOS) -->
+    <div id="screen-boss" class="hidden absolute inset-0 bg-slate-900/75 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6 z-40">
+        <div id="boss-card" class="flash-card bg-white w-full max-w-lg rounded-3xl p-4 sm:p-6 flex flex-col gap-3.5 relative">
+            <!-- Cabeçalho do Chefão -->
+            <div class="bg-rose-500 text-white px-4 py-2.5 rounded-2xl border-2 border-slate-800 flex items-center justify-between">
+                <div class="flex items-center gap-2">
+                    <span class="text-2xl">👾</span>
+                    <div>
+                        <div class="text-[10px] font-extrabold uppercase tracking-wider text-rose-100">CHEFÃO DA FASE <span id="boss-level-num">1</span></div>
+                        <div id="boss-name" class="text-sm sm:text-base font-extrabold leading-tight">Guardião Radical</div>
+                    </div>
+                </div>
+                <div class="bg-slate-900/35 px-3 py-1 rounded-xl text-xs font-extrabold">
+                    QUESTÃO <span id="boss-q-progress">1/3</span>
+                </div>
+            </div>
+
+            <!-- Progresso das 3 Questões -->
+            <div class="flex items-center justify-between bg-slate-100 px-3.5 py-2 rounded-2xl border-2 border-slate-300">
+                <span class="text-xs font-extrabold text-slate-700 uppercase">Meta: Acertar 2 de 3</span>
+                <div id="boss-dots" class="flex items-center gap-2"></div>
+            </div>
+
+            <!-- Fala do Chefão -->
+            <div id="boss-dialogue" class="bg-amber-50 border-2 border-amber-300 text-slate-800 text-xs sm:text-sm font-bold p-3 rounded-2xl text-center">
+                "Acerte no mínimo 2 das 3 raízes quadradas para me derrotar!"
+            </div>
+
+            <!-- Caixa da Pergunta -->
+            <div class="bg-slate-100 border-[3px] border-slate-800 rounded-2xl p-4 text-center">
+                <div class="text-xs font-extrabold text-slate-500 uppercase mb-1">Resolva a expressão:</div>
+                <div id="quiz-question" class="text-3xl sm:text-4xl font-extrabold text-slate-900 tracking-wide">
+                    √64 = ?
+                </div>
+            </div>
+
+            <!-- 4 Alternativas -->
+            <div id="quiz-options" class="grid grid-cols-2 gap-2.5 sm:gap-3"></div>
+
+            <!-- Poder de Dica (se equipado) -->
+            <div id="quiz-hint-bar" class="hidden flex justify-center">
+                <button type="button" id="btn-use-hint" class="flash-btn bg-indigo-500 text-white px-4 py-2 rounded-xl text-xs sm:text-sm font-extrabold flex items-center gap-1.5">
+                    💡 Dica do Sábio: Eliminar 2 Erradas
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- TELA 3: VITÓRIA E ESCOLHA DE 3 PODERES -->
+    <div id="screen-victory" class="hidden absolute inset-0 bg-slate-900/80 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6 z-40">
+        <div class="flash-card bg-white w-full max-w-xl rounded-3xl p-4 sm:p-6 flex flex-col gap-4 text-center">
+            <div>
+                <div class="inline-block bg-emerald-400 text-slate-900 px-4 py-1 rounded-full border-2 border-slate-800 font-extrabold text-xs uppercase mb-1">
+                    Chefão Derrotado!
+                </div>
+                <h2 class="text-2xl sm:text-3xl font-extrabold text-slate-900">FASE <span id="victory-level-num">1</span> CONCLUÍDA!</h2>
+                <p class="text-xs sm:text-sm text-slate-600 font-bold mt-1">Escolha 1 poder especial para ajudar na próxima fase:</p>
+            </div>
+
+            <!-- 3 Cartas de Poderes -->
+            <div id="power-choices-grid" class="grid grid-cols-1 sm:grid-cols-3 gap-3"></div>
+        </div>
+    </div>
+
+    <!-- TELA 4: GAME OVER (BATEU OU FALHOU NO CHEFÃO) -->
+    <div id="screen-gameover" class="hidden absolute inset-0 bg-slate-900/80 backdrop-blur-sm flex items-center justify-center p-4 z-40">
+        <div class="flash-card bg-white w-full max-w-sm rounded-3xl p-6 text-center flex flex-col gap-4">
+            <div id="gameover-icon" class="text-5xl">💥</div>
+            <div>
+                <h2 id="gameover-title" class="text-2xl font-extrabold text-rose-600">BATEU NOS OBSTÁCULOS!</h2>
+                <p id="gameover-msg" class="text-sm text-slate-600 font-bold mt-1">Sua energia acabou antes de chegar ao chefão.</p>
+            </div>
+            <div class="flex flex-col gap-2.5 mt-2">
+                <button type="button" id="btn-retry-level" class="flash-btn w-full py-3 rounded-2xl bg-emerald-400 text-slate-900 font-extrabold text-base">
+                    🔄 RECOMEÇAR PERCURSO
+                </button>
+                <button type="button" id="btn-gameover-menu" class="flash-btn w-full py-2.5 rounded-2xl bg-slate-200 text-slate-800 font-extrabold text-sm">
+                    🏠 VOLTAR AO MENU
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- TELA 5: DIFICULDADE ZERADA (10/10) -->
+    <div id="screen-champion" class="hidden absolute inset-0 bg-slate-900/85 backdrop-blur-sm flex items-center justify-center p-4 z-50">
+        <div class="flash-card bg-gradient-to-b from-amber-100 to-white w-full max-w-md rounded-3xl p-6 text-center flex flex-col gap-4">
+            <div class="text-6xl animate-bounce">🏆</div>
+            <div>
+                <div class="inline-block bg-amber-400 text-slate-900 px-3 py-0.5 rounded-full border-2 border-slate-800 font-extrabold text-xs uppercase mb-1">
+                    Mestre da Raiz Quadrada
+                </div>
+                <h2 class="text-2xl sm:text-3xl font-extrabold text-slate-900">MODO CONCLUÍDO!</h2>
+                <p id="champion-msg" class="text-sm text-slate-700 font-bold mt-2">
+                    Você derrotou todos os 10 chefões desta dificuldade!
+                </p>
+            </div>
+            <button type="button" id="btn-champion-menu" class="flash-btn w-full py-3.5 rounded-2xl bg-amber-400 text-slate-900 font-extrabold text-base">
+                🌟 ESCOLHER NOVA DIFICULDADE
+            </button>
+        </div>
+    </div>
+</div>
+
+<script>
+(function () {
+    'use strict';
+
+    // =========================================================================
+    // 1. SISTEMA DE ÁUDIO SINTETIZADO (WEB AUDIO API)
+    // =========================================================================
+    const AudioFX = (() => {
+        let ctx = null;
+        let muted = false;
+
+        function init() {
+            try {
+                if (!ctx) {
+                    const AudioContext = window.AudioContext || window.webkitAudioContext;
+                    if (AudioContext) ctx = new AudioContext();
+                }
+                if (ctx && ctx.state === 'suspended') {
+                    ctx.resume();
+                }
+            } catch (e) {
+                // Ignora caso o navegador bloqueie áudio antes de interação
+            }
+        }
+
+        function playTone(freq, type, duration, vol = 0.14, slideFreq = null) {
+            if (muted) return;
+            init();
+            if (!ctx) return;
+
+            try {
+                const osc = ctx.createOscillator();
+                const gain = ctx.createGain();
+                osc.type = type;
+                osc.frequency.setValueAtTime(freq, ctx.currentTime);
+                if (slideFreq) {
+                    osc.frequency.exponentialRampToValueAtTime(slideFreq, ctx.currentTime + duration);
+                }
+
+                gain.gain.setValueAtTime(vol, ctx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + duration);
+
+                osc.connect(gain);
+                gain.connect(ctx.destination);
+                osc.start();
+                osc.stop(ctx.currentTime + duration);
+            } catch (e) {}
+        }
+
+        return {
+            isMuted: () => muted,
+            toggleMute: () => {
+                muted = !muted;
+                return muted;
+            },
+            click: () => playTone(420, 'sine', 0.06, 0.09, 540),
+            move: () => playTone(320, 'sine', 0.08, 0.1, 480),
+            jump: () => playTone(260, 'triangle', 0.22, 0.16, 560),
+            slide: () => playTone(380, 'sine', 0.2, 0.15, 140),
+            hit: () => {
+                playTone(150, 'sawtooth', 0.24, 0.2, 55);
+                playTone(110, 'square', 0.18, 0.14, 45);
+            },
+            shieldBlock: () => playTone(520, 'sine', 0.2, 0.16, 780),
+            bossAlert: () => {
+                playTone(220, 'sawtooth', 0.18, 0.16, 180);
+                setTimeout(() => playTone(185, 'sawtooth', 0.26, 0.18, 130), 170);
+            },
+            correct: () => {
+                playTone(523.25, 'triangle', 0.12, 0.16);
+                setTimeout(() => playTone(659.25, 'triangle', 0.12, 0.16), 95);
+                setTimeout(() => playTone(783.99, 'triangle', 0.24, 0.18), 190);
+            },
+            wrong: () => {
+                playTone(200, 'sawtooth', 0.18, 0.18, 160);
+                setTimeout(() => playTone(150, 'sawtooth', 0.26, 0.18, 110), 150);
+            },
+            powerSelect: () => {
+                playTone(440, 'sine', 0.1, 0.14);
+                setTimeout(() => playTone(880, 'sine', 0.22, 0.16), 85);
+            }
+        };
+    })();
+
+    // =========================================================================
+    // 2. CONFIGURAÇÕES DE DIFICULDADES, PODERES E PROGRESSO SALVO
+    // =========================================================================
+    const DIFFICULTIES = {
+        facil: {
+            id: 'facil',
+            name: 'FÁCIL',
+            color: '#34d399',
+            skyTop: '#38bdf8',
+            skyBottom: '#bae6fd',
+            ground: '#4ade80',
+            road: '#64748b',
+            desc: 'Raízes exatas simples (√4 até √144) e velocidade moderada.',
+            baseSpeed: 380,
+            baseLength: 4700, // ~11-13s de corrida
+            spawnInterval: 1.02,
+            bossNames: [
+                'Semente Quadrada', 'Guardião da Tabuada', 'Slime Radical', 'Sentinela Par',
+                'Golem de Pedra', 'Mago das Raízes', 'Cavaleiro Exato', 'Titã de Bronze',
+                'Oráculo Verde', 'Mestre Iniciante'
+            ]
+        },
+        normal: {
+            id: 'normal',
+            name: 'NORMAL',
+            color: '#38bdf8',
+            skyTop: '#0284c7',
+            skyBottom: '#7dd3fc',
+            ground: '#22c55e',
+            road: '#475569',
+            desc: 'Raízes até √400, somas e subtrações de raízes, ritmo mais rápido.',
+            baseSpeed: 460,
+            baseLength: 5750, // ~11-13s de corrida
+            spawnInterval: 0.88,
+            bossNames: [
+                'Vigia Elétrico', 'Ciclope Matemático', 'Autômato Veloz', 'Barão do Cálculo',
+                'Espectro Radical', 'Fera de Aço', 'Alquimista Numérico', 'Guardião Celeste',
+                'General Exato', 'Lorde das Raízes'
+            ]
+        },
+        profissional: {
+            id: 'profissional',
+            name: 'PRO',
+            color: '#fbbf24',
+            skyTop: '#d97706',
+            skyBottom: '#fde68a',
+            ground: '#65a30d',
+            road: '#334155',
+            desc: 'Raízes até √900, multiplicações e expressões mistas em alta velocidade.',
+            baseSpeed: 540,
+            baseLength: 6800, // ~11-13s de corrida
+            spawnInterval: 0.76,
+            bossNames: [
+                'Forjador Solar', 'Samurai Radical', 'Colosso Dourado', 'Arquiteto do Caos',
+                'Dragão de Fogo', 'Mestre dos Fatores', 'Juiz Supremo', 'Titã Incandescente',
+                'Imperador Numérico', 'Grão-Mestre Pro'
+            ]
+        },
+        hardcore: {
+            id: 'hardcore',
+            name: 'HARDCORE',
+            color: '#f43f5e',
+            skyTop: '#881337',
+            skyBottom: '#fda4af',
+            ground: '#3f3f46',
+            road: '#18181b',
+            desc: 'Decimais exatos (√0,25), raízes aninhadas e obstáculos intensos!',
+            baseSpeed: 620,
+            baseLength: 7900, // ~11-13s de corrida
+            spawnInterval: 0.66,
+            bossNames: [
+                'Ceifador Binário', 'Demônio Decimal', 'Sombra Radical', 'Abismo Infinito',
+                'Quimera Exata', 'Carrasco da Raiz', 'Lorde Carmesim', 'Destruidor de Zeros',
+                'Entidade Suprema', 'Deus da Raiz Quadrada'
+            ]
+        }
+    };
+
+    const POWER_POOL = [
+        {
+            id: 'shield',
+            icon: '🛡️',
+            name: 'Escudo de Energia',
+            desc: 'Bloqueia automaticamente 1 colisão com obstáculo na corrida.'
+        },
+        {
+            id: 'hint',
+            icon: '💡',
+            name: 'Dica do Sábio',
+            desc: 'No Chefão, elimina 2 alternativas erradas em uma das perguntas.'
+        },
+        {
+            id: 'heart',
+            icon: '❤️',
+            name: 'Coração Extra',
+            desc: 'Começa a próxima corrida com +1 vida de reserva (3 vidas).'
+        },
+        {
+            id: 'turbo',
+            icon: '🚀',
+            name: 'Turbo Inicial',
+            desc: 'Avança 25% do percurso logo na largada com proteção total.'
+        },
+        {
+            id: 'agility',
+            icon: '⚡',
+            name: 'Reflexo Ágil',
+            desc: 'Troca de faixa instantânea e deslize mais longo e seguro.'
+        }
+    ];
+
+    const STORAGE_KEY = 'raiz_runner_save_v2';
+    let saveState = {
+        unlocked: {
+            facil: 1,
+            normal: 1,
+            profissional: 1,
+            hardcore: 1
+        },
+        activePower: null
+    };
+
+    function loadProgress() {
+        try {
+            const raw = localStorage.getItem(STORAGE_KEY);
+            if (raw) {
+                const parsed = JSON.parse(raw);
+                if (parsed && parsed.unlocked) {
+                    saveState.unlocked = { ...saveState.unlocked, ...parsed.unlocked };
+                }
+                if (parsed && parsed.activePower) {
+                    saveState.activePower = parsed.activePower;
+                }
+            }
+        } catch (e) {}
+    }
+
+    function saveProgress() {
+        try {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(saveState));
+        } catch (e) {}
+    }
+
+    // =========================================================================
+    // 3. GERADOR DE PERGUNTAS DE RAIZ QUADRADA (DIFICULDADE PROGRESSIVA)
+    // =========================================================================
+    function randInt(min, max) {
+        return Math.floor(Math.random() * (max - min + 1)) + min;
+    }
+
+    function shuffle(arr) {
+        const copy = [...arr];
+        for (let i = copy.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [copy[i], copy[j]] = [copy[j], copy[i]];
+        }
+        return copy;
+    }
+
+    function generateSquareRootQuestion(diff, level) {
+        let question = '';
+        let correct = 0;
+        let isDecimal = false;
+
+        if (diff === 'facil') {
+            // Fácil: raízes exatas de 2 até 12 (progressivo com a fase)
+            const maxRoot = Math.min(12, 5 + level);
+            const r = randInt(2, maxRoot);
+            question = `√${r * r} = ?`;
+            correct = r;
+        } else if (diff === 'normal') {
+            // Normal: raízes até √400 e somas/subtrações de raízes
+            if (level <= 4) {
+                const r = randInt(8 + level, 15 + level);
+                question = `√${r * r} = ?`;
+                correct = r;
+            } else {
+                const a = randInt(3, 12);
+                const b = randInt(2, 10);
+                if (Math.random() < 0.55) {
+                    question = `√${a * a} + √${b * b} = ?`;
+                    correct = a + b;
+                } else {
+                    const big = Math.max(a, b) + 2;
+                    const small = Math.min(a, b);
+                    question = `√${big * big} - √${small * small} = ?`;
+                    correct = big - small;
+                }
+            }
+        } else if (diff === 'profissional') {
+            // Profissional: raízes até √900, multiplicações e expressões
+            const mode = level <= 3 ? 0 : randInt(0, 2);
+            if (mode === 0) {
+                const r = randInt(16, 20 + level);
+                question = `√${r * r} = ?`;
+                correct = r;
+            } else if (mode === 1) {
+                const mult = randInt(2, 4);
+                const r = randInt(4, 12);
+                question = `${mult} × √${r * r} = ?`;
+                correct = mult * r;
+            } else {
+                const a = randInt(3, 9);
+                const b = randInt(2, 7);
+                question = `√${a * a} × √${b * b} = ?`;
+                correct = a * b;
+            }
+        } else {
+            // Hardcore: decimais exatos, raízes aninhadas e expressões compostas
+            const mode = randInt(0, 2);
+            if (mode === 0) {
+                // Raízes decimais exatas (ex: √0,25 = 0,5)
+                const decRoots = [0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.1, 1.2, 1.5];
+                const r = decRoots[randInt(0, Math.min(decRoots.length - 1, 4 + Math.floor(level / 2)))];
+                const sq = Number((r * r).toFixed(2));
+                question = `√${sq.toString().replace('.', ',')} = ?`;
+                correct = r;
+                isDecimal = true;
+            } else if (mode === 1) {
+                // Raízes aninhadas: √(A + √B)
+                const inner = randInt(3, 9);
+                const outer = randInt(4, 10);
+                const insideNum = outer * outer - inner;
+                if (insideNum > 0) {
+                    question = `√(${insideNum} + √${inner * inner}) = ?`;
+                    correct = outer;
+                } else {
+                    const r = randInt(21, 30);
+                    question = `√${r * r} = ?`;
+                    correct = r;
+                }
+            } else {
+                // Expressão composta: 3 × √196 - √121
+                const mult = randInt(2, 4);
+                const a = randInt(6, 14);
+                const b = randInt(3, 11);
+                question = `${mult} × √${a * a} - √${b * b} = ?`;
+                correct = mult * a - b;
+            }
+        }
+
+        // Gera 3 alternativas erradas plausíveis
+        const optionsSet = new Set([correct]);
+        let safety = 0;
+        while (optionsSet.size < 4 && safety < 50) {
+            safety++;
+            let fake;
+            if (isDecimal) {
+                const delta = (randInt(-4, 4) || 1) * 0.1;
+                fake = Number(Math.max(0.1, correct + delta).toFixed(1));
+            } else {
+                const delta = randInt(-5, 5) || 2;
+                fake = Math.max(1, correct + delta);
+            }
+            if (Math.abs(fake - correct) > 0.001) {
+                optionsSet.add(fake);
+            }
+        }
+
+        return {
+            question,
+            correct,
+            isDecimal,
+            options: shuffle(Array.from(optionsSet))
+        };
+    }
+
+    // =========================================================================
+    // 4. ESTADO DO JOGO E ELEMENTOS DO DOM
+    // =========================================================================
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+
+    let selectedDiff = 'facil';
+    let selectedLevel = 1;
+    let gameState = 'MENU'; // MENU | RUNNING | BOSS_APPROACH | BOSS_QUIZ | VICTORY | GAMEOVER
+    let lastTime = 0;
+
+    const player = {
+        lane: 1, // 0 = esquerda, 1 = meio, 2 = direita
+        visualLane: 1,
+        z: 0,
+        vz: 0,
+        isJumping: false,
+        isSliding: false,
+        slideTimer: 0,
+        runCycle: 0
+    };
+
+    let runData = {
+        diff: 'facil',
+        level: 1,
+        speed: 380,
+        distance: 0,
+        targetDistance: 4700,
+        lives: 2,
+        maxLives: 2,
+        hasShield: false,
+        hasHint: false,
+        hasAgility: false,
+        invulnTimer: 0,
+        shakeTimer: 0,
+        flashTimer: 0,
+        flashColor: '',
+        roadOffset: 0,
+        spawnTimer: 0.7,
+        obstacles: [],
+        particles: [],
+        clouds: [],
+        bossY: -120,
+        bossBob: 0
+    };
+
+    let currentQuiz = null;
+    let hintUsedInQuiz = false;
+    let bossQuizState = {
+        currentIndex: 0,
+        hits: 0,
+        misses: 0,
+        results: [null, null, null],
+        locked: false
+    };
+
+    // =========================================================================
+    // 5. REDIMENSIONAMENTO E INICIALIZAÇÃO DE NUVENS
+    // =========================================================================
+    function resizeCanvas() {
+        const wrapper = document.getElementById('game-wrapper');
+        canvas.width = wrapper.clientWidth || window.innerWidth;
+        canvas.height = wrapper.clientHeight || window.innerHeight;
+    }
+
+    function initClouds() {
+        runData.clouds = [];
+        for (let i = 0; i < 5; i++) {
+            runData.clouds.push({
+                x: Math.random() * canvas.width,
+                y: 30 + Math.random() * (canvas.height * 0.18),
+                speed: 14 + Math.random() * 18,
+                scale: 0.65 + Math.random() * 0.5
+            });
+        }
+    }
+
+    // =========================================================================
+    // 6. INTERFACE DO MENU PRINCIPAL (100% CLICÁVEL)
+    // =========================================================================
+    function hideAllScreens() {
+        document.getElementById('screen-menu').classList.add('hidden');
+        document.getElementById('screen-boss').classList.add('hidden');
+        document.getElementById('screen-victory').classList.add('hidden');
+        document.getElementById('screen-gameover').classList.add('hidden');
+        document.getElementById('screen-champion').classList.add('hidden');
+    }
+
+    function updateMenuUI() {
+        const cfg = DIFFICULTIES[selectedDiff];
+        document.getElementById('diff-description').textContent = cfg.desc;
+
+        // Destaca botão de dificuldade selecionado
+        document.querySelectorAll('.diff-btn').forEach(btn => {
+            if (btn.dataset.diff === selectedDiff) {
+                btn.classList.add('diff-selected');
+            } else {
+                btn.classList.remove('diff-selected');
+            }
+        });
+
+        const unlockedMax = saveState.unlocked[selectedDiff] || 1;
+        if (selectedLevel > unlockedMax) {
+            selectedLevel = unlockedMax;
+        }
+
+        document.getElementById('unlocked-counter').textContent = `${unlockedMax}/10 Desbloqueadas`;
+        document.getElementById('btn-start-lvl-num').textContent = selectedLevel;
+
+        // Renderiza os 10 botões de fase
+        const grid = document.getElementById('levels-grid');
+        grid.innerHTML = '';
+
+        for (let lvl = 1; lvl <= 10; lvl++) {
+            const isUnlocked = lvl <= unlockedMax;
+            const isSelected = lvl === selectedLevel;
+            const btn = document.createElement('button');
+            btn.type = 'button';
+
+            if (!isUnlocked) {
+                btn.disabled = true;
+                btn.className = 'flash-btn py-2.5 rounded-xl bg-slate-200 text-slate-400 font-extrabold text-sm flex flex-col items-center justify-center';
+                btn.innerHTML = `<span>🔒</span><span class="text-[11px]">${lvl}</span>`;
+            } else {
+                btn.className = `flash-btn py-2.5 rounded-xl font-extrabold text-sm flex flex-col items-center justify-center ${
+                    isSelected
+                        ? 'bg-amber-400 text-slate-900 ring-4 ring-slate-800'
+                        : 'bg-sky-100 hover:bg-amber-200 text-slate-800'
+                }`;
+                const starIcon = lvl < unlockedMax ? '⭐' : '🏁';
+                btn.innerHTML = `<span class="text-xs leading-none">${starIcon}</span><span>${lvl}</span>`;
+                btn.addEventListener('click', () => {
+                    AudioFX.click();
+                    selectedLevel = lvl;
+                    updateMenuUI();
+                });
+            }
+
+            grid.appendChild(btn);
+        }
+
+        // Mostra banner do poder equipado, se existir
+        const powerBanner = document.getElementById('menu-power-banner');
+        if (saveState.activePower) {
+            const pObj = POWER_POOL.find(p => p.id === saveState.activePower);
+            if (pObj) {
+                powerBanner.classList.remove('hidden');
+                document.getElementById('menu-power-icon').textContent = pObj.icon;
+                document.getElementById('menu-power-name').textContent = pObj.name;
+            } else {
+                powerBanner.classList.add('hidden');
+            }
+        } else {
+            powerBanner.classList.add('hidden');
+        }
+    }
+
+    function returnToMenu() {
+        AudioFX.click();
+        gameState = 'MENU';
+        hideAllScreens();
+        document.getElementById('hud-top').classList.add('hidden');
+        document.getElementById('touch-controls').classList.add('hidden');
+        document.getElementById('screen-menu').classList.remove('hidden');
+        updateMenuUI();
+    }
+
+    // =========================================================================
+    // 7. INÍCIO DA CORRIDA E ATUALIZAÇÃO DO HUD
+    // =========================================================================
+    function startLevel(diffKey, lvl) {
+        const cfg = DIFFICULTIES[diffKey];
+        const levelFactor = 1 + (lvl - 1) * 0.032; // Aumenta levemente velocidade e pista até o nível 10
+
+        runData.diff = diffKey;
+        runData.level = lvl;
+        runData.speed = cfg.baseSpeed * levelFactor;
+        runData.targetDistance = cfg.baseLength * levelFactor; // Sempre ~11.5s a 13.5s
+        runData.distance = 0;
+        runData.lives = 2;
+        runData.maxLives = 2;
+        runData.hasShield = false;
+        runData.hasHint = false;
+        runData.hasAgility = false;
+        runData.invulnTimer = 0;
+        runData.shakeTimer = 0;
+        runData.flashTimer = 0;
+        runData.obstacles = [];
+        runData.particles = [];
+        runData.spawnTimer = 0.55;
+        runData.bossY = -120;
+
+        // Aplica poder equipado (e consome para esta fase)
+        const equipped = saveState.activePower;
+        let activePowerBadge = null;
+
+        if (equipped) {
+            const pObj = POWER_POOL.find(p => p.id === equipped);
+            if (pObj) activePowerBadge = pObj;
+
+            if (equipped === 'shield') {
+                runData.hasShield = true;
+            } else if (equipped === 'hint') {
+                runData.hasHint = true;
+            } else if (equipped === 'heart') {
+                runData.lives = 3;
+                runData.maxLives = 3;
+            } else if (equipped === 'turbo') {
+                runData.distance = runData.targetDistance * 0.25;
+                runData.invulnTimer = 1.4;
+            } else if (equipped === 'agility') {
+                runData.hasAgility = true;
+            }
+
+            saveState.activePower = null;
+            saveProgress();
+        }
+
+        // Reseta estado do jogador
+        player.lane = 1;
+        player.visualLane = 1;
+        player.z = 0;
+        player.vz = 0;
+        player.isJumping = false;
+        player.isSliding = false;
+        player.slideTimer = 0;
+
+        // Atualiza HUD
+        document.getElementById('hud-diff-label').textContent = cfg.name;
+        document.getElementById('hud-level-label').textContent = `${lvl}/10`;
+
+        const powerHud = document.getElementById('hud-active-power');
+        if (activePowerBadge) {
+            powerHud.classList.remove('hidden');
+            powerHud.innerHTML = `<span>${activePowerBadge.icon}</span><span>${activePowerBadge.name}</span>`;
+        } else {
+            powerHud.classList.add('hidden');
+        }
+
+        updateHeartsHUD();
+        updateProgressHUD();
+
+        hideAllScreens();
+        document.getElementById('hud-top').classList.remove('hidden');
+        document.getElementById('touch-controls').classList.remove('hidden');
+
+        gameState = 'RUNNING';
+    }
+
+    function updateHeartsHUD() {
+        const container = document.getElementById('hud-hearts');
+        let html = '';
+        for (let i = 0; i < runData.maxLives; i++) {
+            html += i < runData.lives ? '❤️' : '🖤';
+        }
+        if (runData.hasShield) {
+            html += ' <span title="Escudo Ativo">🛡️</span>';
+        }
+        container.innerHTML = html;
+    }
+
+    function updateProgressHUD() {
+        const pct = Math.min(100, Math.floor((runData.distance / runData.targetDistance) * 100));
+        document.getElementById('hud-progress-bar').style.width = `${pct}%`;
+        document.getElementById('hud-distance-text').textContent = `${pct}%`;
+    }
+
+    // =========================================================================
+    // 8. CONTROLES DO JOGADOR (SETAS NA TELA + TECLADO)
+    // =========================================================================
+    function moveLeft() {
+        if (gameState !== 'RUNNING') return;
+        if (player.lane > 0) {
+            player.lane--;
+            AudioFX.move();
+        }
+    }
+
+    function moveRight() {
+        if (gameState !== 'RUNNING') return;
+        if (player.lane < 2) {
+            player.lane++;
+            AudioFX.move();
+        }
+    }
+
+    function triggerJump() {
+        if (gameState !== 'RUNNING') return;
+        if (!player.isJumping) {
+            player.isJumping = true;
+            player.isSliding = false;
+            player.slideTimer = 0;
+            player.vz = 680;
+            AudioFX.jump();
+            spawnParticles(getLaneScreenX(player.visualLane, 0.84), getHorizonY() + (canvas.height - getHorizonY()) * 0.84, '#ffffff', 8);
+        }
+    }
+
+    function triggerSlide() {
+        if (gameState !== 'RUNNING') return;
+        // Se estiver no ar, cancela o pulo e desce rápido estilo Subway Surfers
+        if (player.isJumping) {
+            player.vz = -920;
+        }
+        player.isSliding = true;
+        player.slideTimer = runData.hasAgility ? 0.85 : 0.65;
+        AudioFX.slide();
+    }
+
+    // =========================================================================
+    // 9. GERAÇÃO DE ONDAS DE OBSTÁCULOS (ESTILO SUBWAY SURFERS)
+    // =========================================================================
+    function spawnObstacleWave() {
+        const progress = runData.distance / runData.targetDistance;
+        const types = ['low', 'high', 'train']; // low = pular, high = deslizar, train = bloquear faixa
+
+        // Escolhe quais faixas terão obstáculos (sempre deixa ao menos 1 rota passável)
+        const lanes = shuffle([0, 1, 2]);
+        const hardWave = progress > 0.45 || runData.diff === 'profissional' || runData.diff === 'hardcore';
+        const count = hardWave && Math.random() < 0.72 ? 3 : 2;
+
+        // Garante que pelo menos 1 das faixas escolhidas seja passável (low ou high)
+        let hasPassable = false;
+
+        for (let i = 0; i < count; i++) {
+            const lane = lanes[i];
+            let type = types[randInt(0, types.length - 1)];
+
+            if (count === 3 && i === 2 && !hasPassable) {
+                type = Math.random() < 0.5 ? 'low' : 'high';
+            }
+            if (type === 'low' || type === 'high') {
+                hasPassable = true;
+            }
+
+            runData.obstacles.push({
+                lane,
+                visualLane: lane,
+                yNorm: 0.01,
+                type
+            });
+        }
+    }
+
+    function spawnParticles(x, y, color, amount) {
+        for (let i = 0; i < amount; i++) {
+            const angle = Math.random() * Math.PI * 2;
+            const spd = 60 + Math.random() * 190;
+            runData.particles.push({
+                x,
+                y,
+                vx: Math.cos(angle) * spd,
+                vy: Math.sin(angle) * spd - 40,
+                size: 4 + Math.random() * 5,
+                color,
+                life: 0.45 + Math.random() * 0.25,
+                maxLife: 0.7
+            });
+        }
+    }
+
+    // =========================================================================
+    // 10. LOOP DE ATUALIZAÇÃO DA FÍSICA E COLISÕES
+    // =========================================================================
+    function update(dt) {
+        // Atualiza nuvens mesmo no menu
+        runData.clouds.forEach(c => {
+            c.x += c.speed * dt;
+            if (c.x > canvas.width + 80) c.x = -80;
+        });
+
+        // Atualiza partículas
+        for (let i = runData.particles.length - 1; i >= 0; i--) {
+            const p = runData.particles[i];
+            p.x += p.vx * dt;
+            p.y += p.vy * dt;
+            p.vy += 320 * dt;
+            p.life -= dt;
+            if (p.life <= 0) runData.particles.splice(i, 1);
+        }
+
+        if (runData.shakeTimer > 0) runData.shakeTimer = Math.max(0, runData.shakeTimer - dt);
+        if (runData.flashTimer > 0) runData.flashTimer = Math.max(0, runData.flashTimer - dt);
+
+        if (gameState === 'RUNNING') {
+            const progress = runData.distance / runData.targetDistance;
+            // Aceleração progressiva suave até o chefão
+            const currentSpeed = runData.speed * (1 + progress * 0.22);
+
+            runData.distance += currentSpeed * dt;
+            runData.roadOffset = (runData.roadOffset + (currentSpeed / 400) * dt) % 1;
+
+            if (runData.invulnTimer > 0) {
+                runData.invulnTimer = Math.max(0, runData.invulnTimer - dt);
+            }
+
+            // Interpolação lateral suave do jogador
+            const laneLerp = runData.hasAgility ? 22 : 15;
+            player.visualLane += (player.lane - player.visualLane) * Math.min(1, laneLerp * dt);
+
+            // Física vertical (Pulo)
+            if (player.isJumping) {
+                player.z += player.vz * dt;
+                player.vz -= 1850 * dt; // Gravidade
+                if (player.z <= 0) {
+                    player.z = 0;
+                    player.vz = 0;
+                    player.isJumping = false;
+                }
+            }
+
+            // Temporizador de deslize
+            if (player.isSliding) {
+                player.slideTimer -= dt;
+                if (player.slideTimer <= 0) {
+                    player.isSliding = false;
+                    player.slideTimer = 0;
+                }
+            }
+
+            player.runCycle += (currentSpeed / 32) * dt;
+
+            // Spawner de ondas de obstáculos (para de spawnar nos últimos 12% para chegada limpa no Chefão)
+            if (progress < 0.88) {
+                runData.spawnTimer -= dt;
+                if (runData.spawnTimer <= 0) {
+                    spawnObstacleWave();
+                    const baseInt = DIFFICULTIES[runData.diff].spawnInterval;
+                    runData.spawnTimer = Math.max(0.46, baseInt * (1 - progress * 0.22));
+                }
+            }
+
+            // Atualiza obstáculos e checa colisões
+            const depthSpeed = currentSpeed / 820;
+            const playerYNorm = 0.84;
+
+            for (let i = runData.obstacles.length - 1; i >= 0; i--) {
+                const obs = runData.obstacles[i];
+                obs.yNorm += depthSpeed * (0.35 + obs.yNorm * 1.15) * dt;
+
+                // Janela de colisão na profundidade do jogador
+                if (Math.abs(obs.yNorm - playerYNorm) < 0.042 && Math.abs(obs.lane - player.visualLane) < 0.42) {
+                    let hit = false;
+
+                    if (obs.type === 'low') {
+                        // Barreira baixa: precisa pular (z > 42)
+                        if (player.z < 42) hit = true;
+                    } else if (obs.type === 'high') {
+                        // Pórtico suspenso: precisa deslizar por baixo
+                        if (!player.isSliding || player.z > 15) hit = true;
+                    } else {
+                        // Vagão alto: bloqueia totalmente a faixa
+                        hit = true;
+                    }
+
+                    if (hit && runData.invulnTimer <= 0) {
+                        runData.obstacles.splice(i, 1);
+                        handlePlayerCollision();
+                        continue;
+                    }
+                }
+
+                if (obs.yNorm > 1.15) {
+                    runData.obstacles.splice(i, 1);
+                }
+            }
+
+            updateProgressHUD();
+
+            // Chegou a 100% -> Encontra o Chefão!
+            if (runData.distance >= runData.targetDistance) {
+                runData.distance = runData.targetDistance;
+                updateProgressHUD();
+                enterBossSequence();
+            }
+        } else if (gameState === 'BOSS_APPROACH') {
+            const targetBossY = getHorizonY() + 18;
+            runData.bossY += (targetBossY - runData.bossY) * Math.min(1, 6 * dt);
+            runData.bossBob += 6 * dt;
+            player.visualLane += (1 - player.visualLane) * Math.min(1, 10 * dt);
+
+            if (Math.abs(runData.bossY - targetBossY) < 4) {
+                gameState = 'BOSS_QUIZ';
+                openBossQuizModal();
+            }
+        } else if (gameState === 'BOSS_QUIZ') {
+            runData.bossBob += 5 * dt;
+        }
+    }
+
+    function handlePlayerCollision() {
+        const px = getLaneScreenX(player.visualLane, 0.84);
+        const py = getHorizonY() + (canvas.height - getHorizonY()) * 0.84 - 30;
+
+        if (runData.hasShield) {
+            runData.hasShield = false;
+            runData.invulnTimer = 1.2;
+            runData.flashTimer = 0.25;
+            runData.flashColor = 'rgba(56, 189, 248, 0.35)';
+            AudioFX.shieldBlock();
+            spawnParticles(px, py, '#38bdf8', 18);
+            updateHeartsHUD();
+            return;
+        }
+
+        runData.lives--;
+        runData.invulnTimer = 1.35;
+        runData.shakeTimer = 0.3;
+        runData.flashTimer = 0.28;
+        runData.flashColor = 'rgba(244, 63, 94, 0.38)';
+        AudioFX.hit();
+        spawnParticles(px, py, '#f43f5e', 20);
+        updateHeartsHUD();
+
+        if (runData.lives <= 0) {
+            gameState = 'GAMEOVER';
+            document.getElementById('gameover-icon').textContent = '💥';
+            document.getElementById('gameover-title').textContent = 'BATEU NOS OBSTÁCULOS!';
+            document.getElementById('gameover-msg').textContent = 'Sua energia acabou antes de chegar ao chefão. Tente novamente!';
+            document.getElementById('touch-controls').classList.add('hidden');
+            document.getElementById('screen-gameover').classList.remove('hidden');
+        }
+    }
+
+    // =========================================================================
+    // 11. CHEFÃO E QUIZ DE RAIZ QUADRADA (3 PERGUNTAS, MÍNIMO 2 ACERTOS)
+    // =========================================================================
+    function enterBossSequence() {
+        gameState = 'BOSS_APPROACH';
+        runData.obstacles = [];
+        player.lane = 1;
+        player.z = 0;
+        player.vz = 0;
+        player.isJumping = false;
+        player.isSliding = false;
+        AudioFX.bossAlert();
+        document.getElementById('touch-controls').classList.add('hidden');
+    }
+
+    function updateBossDotsUI() {
+        const dotsContainer = document.getElementById('boss-dots');
+        dotsContainer.innerHTML = '';
+
+        for (let i = 0; i < 3; i++) {
+            const res = bossQuizState.results[i];
+            const span = document.createElement('span');
+            if (res === 'hit') {
+                span.className = 'w-7 h-7 rounded-full bg-emerald-400 text-slate-900 border-2 border-slate-800 inline-flex items-center justify-center text-xs font-extrabold';
+                span.textContent = '✓';
+            } else if (res === 'miss') {
+                span.className = 'w-7 h-7 rounded-full bg-rose-500 text-white border-2 border-slate-800 inline-flex items-center justify-center text-xs font-extrabold';
+                span.textContent = '✕';
+            } else if (i === bossQuizState.currentIndex) {
+                span.className = 'w-7 h-7 rounded-full bg-amber-300 text-slate-900 border-2 border-slate-800 inline-flex items-center justify-center text-xs font-extrabold ring-2 ring-amber-400';
+                span.textContent = String(i + 1);
+            } else {
+                span.className = 'w-7 h-7 rounded-full bg-slate-300 text-slate-600 border-2 border-slate-600 inline-flex items-center justify-center text-xs font-extrabold';
+                span.textContent = String(i + 1);
+            }
+            dotsContainer.appendChild(span);
+        }
+
+        const qNum = Math.min(3, bossQuizState.currentIndex + 1);
+        document.getElementById('boss-q-progress').textContent = `${qNum}/3`;
+    }
+
+    function openBossQuizModal() {
+        const cfg = DIFFICULTIES[runData.diff];
+        const bossName = cfg.bossNames[runData.level - 1] || 'Guardião Radical';
+
+        bossQuizState = {
+            currentIndex: 0,
+            hits: 0,
+            misses: 0,
+            results: [null, null, null],
+            locked: false
+        };
+
+        document.getElementById('boss-level-num').textContent = runData.level;
+        document.getElementById('boss-name').textContent = bossName;
+        document.getElementById('boss-dialogue').textContent =
+            `"Alto lá! Eu sou ${bossName}. Acerte no mínimo 2 das 3 raízes quadradas!"`;
+
+        hintUsedInQuiz = false;
+        const hintBar = document.getElementById('quiz-hint-bar');
+        const hintBtn = document.getElementById('btn-use-hint');
+        if (runData.hasHint) {
+            hintBar.classList.remove('hidden');
+            hintBtn.disabled = false;
+        } else {
+            hintBar.classList.add('hidden');
+        }
+
+        updateBossDotsUI();
+        loadNewBossQuestion();
+        document.getElementById('screen-boss').classList.remove('hidden');
+    }
+
+    function loadNewBossQuestion() {
+        bossQuizState.locked = false;
+        currentQuiz = generateSquareRootQuestion(runData.diff, runData.level);
+        document.getElementById('quiz-question').textContent = currentQuiz.question;
+
+        const optionsContainer = document.getElementById('quiz-options');
+        optionsContainer.innerHTML = '';
+
+        currentQuiz.options.forEach(opt => {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'quiz-opt-btn flash-btn py-3.5 sm:py-4 rounded-2xl bg-sky-100 hover:bg-amber-200 text-slate-900 font-extrabold text-xl sm:text-2xl';
+            const displayVal = currentQuiz.isDecimal ? opt.toString().replace('.', ',') : String(opt);
+            btn.textContent = displayVal;
+            btn.dataset.val = String(opt);
+
+            btn.addEventListener('click', () => checkBossAnswer(opt, btn));
+            optionsContainer.appendChild(btn);
+        });
+    }
+
+    function useMathHint() {
+        if (!runData.hasHint || hintUsedInQuiz || !currentQuiz || bossQuizState.locked) return;
+        hintUsedInQuiz = true;
+        runData.hasHint = false;
+        document.getElementById('btn-use-hint').disabled = true;
+        AudioFX.powerSelect();
+
+        const buttons = Array.from(document.querySelectorAll('.quiz-opt-btn'));
+        const wrongButtons = buttons.filter(b => Math.abs(parseFloat(b.dataset.val) - currentQuiz.correct) > 0.001);
+        wrongButtons.slice(0, 2).forEach(b => {
+            b.disabled = true;
+            b.classList.add('opacity-30', 'line-through');
+        });
+    }
+
+    function checkBossAnswer(selectedVal, btnEl) {
+        if (bossQuizState.locked) return;
+        bossQuizState.locked = true;
+
+        const allBtns = Array.from(document.querySelectorAll('.quiz-opt-btn'));
+        allBtns.forEach(b => { b.disabled = true; });
+
+        const idx = bossQuizState.currentIndex;
+
+        if (Math.abs(selectedVal - currentQuiz.correct) < 0.001) {
+            // ACERTOU A QUESTÃO
+            AudioFX.correct();
+            btnEl.classList.remove('bg-sky-100');
+            btnEl.classList.add('bg-emerald-400');
+
+            bossQuizState.hits++;
+            bossQuizState.results[idx] = 'hit';
+            bossQuizState.currentIndex++;
+            updateBossDotsUI();
+
+            spawnParticles(canvas.width / 2, canvas.height * 0.34, '#34d399', 22);
+
+            // Se já atingiu 2 acertos, derrotou o chefão!
+            if (bossQuizState.hits >= 2) {
+                document.getElementById('boss-dialogue').innerHTML =
+                    `<span class="text-emerald-700">🎉 Excelente!</span> Você acertou ${bossQuizState.hits} questões e derrotou o Chefão!`;
+                spawnParticles(canvas.width / 2, canvas.height * 0.34, '#fbbf24', 35);
+
+                setTimeout(() => {
+                    document.getElementById('screen-boss').classList.add('hidden');
+                    handleLevelVictory();
+                }, 850);
+                return;
+            }
+
+            document.getElementById('boss-dialogue').innerHTML =
+                `<span class="text-emerald-700">✓ Muito bem! (${bossQuizState.hits}/3 acertos)</span> Falta só mais 1 acerto!`;
+
+            setTimeout(() => {
+                loadNewBossQuestion();
+            }, 850);
+        } else {
+            // ERROU A QUESTÃO
+            AudioFX.wrong();
+            btnEl.classList.remove('bg-sky-100');
+            btnEl.classList.add('bg-rose-500', 'text-white');
+
+            const correctBtn = allBtns.find(b => Math.abs(parseFloat(b.dataset.val) - currentQuiz.correct) < 0.001);
+            if (correctBtn) {
+                correctBtn.classList.remove('bg-sky-100');
+                correctBtn.classList.add('bg-emerald-300');
+            }
+
+            bossQuizState.misses++;
+            bossQuizState.results[idx] = 'miss';
+            bossQuizState.currentIndex++;
+            updateBossDotsUI();
+
+            const bossCard = document.getElementById('boss-card');
+            bossCard.classList.remove('animate-shake');
+            void bossCard.offsetWidth;
+            bossCard.classList.add('animate-shake');
+
+            const ansFormatted = currentQuiz.isDecimal
+                ? currentQuiz.correct.toString().replace('.', ',')
+                : String(currentQuiz.correct);
+
+            // Se errou 2 perguntas, já não pode mais atingir 2 acertos -> Reinicia o percurso!
+            if (bossQuizState.misses >= 2) {
+                document.getElementById('boss-dialogue').innerHTML =
+                    `<span class="text-rose-600">💀 Falhou no desafio!</span> A resposta era <b>${ansFormatted}</b>. Você não atingiu 2 acertos!`;
+
+                setTimeout(() => {
+                    document.getElementById('screen-boss').classList.add('hidden');
+                    gameState = 'GAMEOVER';
+                    document.getElementById('gameover-icon').textContent = '👾';
+                    document.getElementById('gameover-title').textContent = 'DESAFIO DO CHEFÃO FALHOU!';
+                    document.getElementById('gameover-msg').textContent =
+                        `Você acertou apenas ${bossQuizState.hits} de 3 perguntas. O percurso será reiniciado do início!`;
+                    document.getElementById('screen-gameover').classList.remove('hidden');
+                }, 1250);
+                return;
+            }
+
+            document.getElementById('boss-dialogue').innerHTML =
+                `<span class="text-rose-600">✕ Errou!</span> A resposta era <b>${ansFormatted}</b>. Atenção nas próximas!`;
+
+            setTimeout(() => {
+                loadNewBossQuestion();
+            }, 1150);
+        }
+    }
+
+    // =========================================================================
+    // 12. VITÓRIA E ESCOLHA DE 3 PODERES
+    // =========================================================================
+    function handleLevelVictory() {
+        const currentLvl = runData.level;
+        const diffKey = runData.diff;
+
+        if (currentLvl < 10) {
+            if ((saveState.unlocked[diffKey] || 1) <= currentLvl) {
+                saveState.unlocked[diffKey] = currentLvl + 1;
+                saveProgress();
+            }
+        } else {
+            saveProgress();
+            gameState = 'VICTORY';
+            document.getElementById('hud-top').classList.add('hidden');
+            document.getElementById('champion-msg').textContent =
+                `Parabéns! Você venceu todas as 10 fases do modo ${DIFFICULTIES[diffKey].name} e dominou as raízes quadradas!`;
+            document.getElementById('screen-champion').classList.remove('hidden');
+            return;
+        }
+
+        gameState = 'VICTORY';
+        document.getElementById('victory-level-num').textContent = currentLvl;
+
+        const shuffledPowers = shuffle(POWER_POOL).slice(0, 3);
+        const grid = document.getElementById('power-choices-grid');
+        grid.innerHTML = '';
+
+        shuffledPowers.forEach(power => {
+            const card = document.createElement('button');
+            card.type = 'button';
+            card.className = 'flash-btn bg-indigo-50 hover:bg-amber-100 p-3.5 rounded-2xl flex flex-col items-center justify-between gap-2 text-center';
+            card.innerHTML = `
+                <div class="text-4xl">${power.icon}</div>
+                <div class="font-extrabold text-sm text-slate-900">${power.name}</div>
+                <p class="text-[11px] font-semibold text-slate-600 leading-snug">${power.desc}</p>
+                <span class="mt-1 bg-slate-800 text-white text-[11px] font-bold px-3 py-1 rounded-full">ESCOLHER</span>
+            `;
+            card.addEventListener('click', () => {
+                AudioFX.powerSelect();
+                saveState.activePower = power.id;
+                saveProgress();
+                selectedLevel = currentLvl + 1;
+                startLevel(diffKey, currentLvl + 1);
+            });
+            grid.appendChild(card);
+        });
+
+        document.getElementById('screen-victory').classList.remove('hidden');
+    }
+
+    // =========================================================================
+    // 13. RENDERIZAÇÃO VETORIAL ESTILO FLASH GAME (CANVAS 2D)
+    // =========================================================================
+    function getHorizonY() {
+        return canvas.height * 0.30;
+    }
+
+    function getLaneScreenX(laneIndex, yNorm) {
+        const centerX = canvas.width / 2;
+        const topRoadHalf = Math.min(canvas.width * 0.14, 95);
+        const bottomRoadHalf = Math.min(canvas.width * 0.44, 340);
+
+        const currentHalf = topRoadHalf + (bottomRoadHalf - topRoadHalf) * yNorm;
+        const laneOffset = (laneIndex - 1) * (currentHalf * 0.66);
+        return centerX + laneOffset;
+    }
+
+    function draw() {
+        const w = canvas.width;
+        const h = canvas.height;
+        const cfg = DIFFICULTIES[gameState === 'MENU' ? selectedDiff : runData.diff];
+
+        ctx.save();
+
+        if (runData.shakeTimer > 0) {
+            const mag = runData.shakeTimer * 24;
+            ctx.translate((Math.random() - 0.5) * mag, (Math.random() - 0.5) * mag);
+        }
+
+        const horizonY = getHorizonY();
+
+        // 1. Céu com Gradiente Estilo Flash
+        const skyGrad = ctx.createLinearGradient(0, 0, 0, horizonY);
+        skyGrad.addColorStop(0, cfg.skyTop);
+        skyGrad.addColorStop(1, cfg.skyBottom);
+        ctx.fillStyle = skyGrad;
+        ctx.fillRect(0, 0, w, horizonY + 10);
+
+        // Sol geométrico
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.35)';
+        ctx.beginPath();
+        ctx.arc(w * 0.8, horizonY * 0.45, 38, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Nuvens
+        runData.clouds.forEach(c => {
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
+            ctx.beginPath();
+            ctx.arc(c.x, c.y, 22 * c.scale, 0, Math.PI * 2);
+            ctx.arc(c.x + 20 * c.scale, c.y - 6 * c.scale, 26 * c.scale, 0, Math.PI * 2);
+            ctx.arc(c.x + 42 * c.scale, c.y, 20 * c.scale, 0, Math.PI * 2);
+            ctx.fill();
+        });
+
+        // Montanhas de fundo
+        ctx.fillStyle = 'rgba(30, 41, 59, 0.14)';
+        ctx.beginPath();
+        ctx.moveTo(0, horizonY);
+        ctx.lineTo(w * 0.15, horizonY - 48);
+        ctx.lineTo(w * 0.32, horizonY);
+        ctx.lineTo(w * 0.52, horizonY - 62);
+        ctx.lineTo(w * 0.72, horizonY);
+        ctx.lineTo(w * 0.88, horizonY - 42);
+        ctx.lineTo(w, horizonY);
+        ctx.closePath();
+        ctx.fill();
+
+        // 2. Gramado lateral
+        ctx.fillStyle = cfg.ground;
+        ctx.fillRect(0, horizonY, w, h - horizonY);
+
+        // 3. Pista de 3 faixas em perspectiva
+        const topHalf = Math.min(w * 0.14, 95);
+        const botHalf = Math.min(w * 0.44, 340);
+
+        ctx.fillStyle = cfg.road;
+        ctx.beginPath();
+        ctx.moveTo(w / 2 - topHalf, horizonY);
+        ctx.lineTo(w / 2 + topHalf, horizonY);
+        ctx.lineTo(w / 2 + botHalf, h);
+        ctx.lineTo(w / 2 - botHalf, h);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.strokeStyle = '#1e293b';
+        ctx.lineWidth = 5;
+        ctx.stroke();
+
+        // Divisórias das faixas
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.75)';
+        ctx.lineWidth = 3;
+        ctx.setLineDash([22, 22]);
+        ctx.lineDashOffset = -runData.roadOffset * 180;
+
+        [-0.33, 0.33].forEach(factor => {
+            ctx.beginPath();
+            ctx.moveTo(w / 2 + topHalf * factor, horizonY);
+            ctx.lineTo(w / 2 + botHalf * factor, h);
+            ctx.stroke();
+        });
+        ctx.setLineDash([]);
+
+        // Linha de chegada próxima ao chefão
+        const progress = runData.distance / runData.targetDistance;
+        if (progress > 0.82 && gameState !== 'MENU') {
+            const finishNorm = Math.min(0.65, ((progress - 0.82) / 0.18) * 0.65);
+            const fy = horizonY + (h - horizonY) * finishNorm;
+            const fHalf = topHalf + (botHalf - topHalf) * finishNorm;
+            drawCheckeredLine(w / 2 - fHalf, fy, fHalf * 2, 10 + finishNorm * 14);
+        }
+
+        // 4. Obstáculos ordenados por profundidade
+        const sortedObs = [...runData.obstacles].sort((a, b) => a.yNorm - b.yNorm);
+        sortedObs.forEach(obs => drawObstacle(obs, horizonY, h));
+
+        // 5. Chefão
+        if (gameState === 'BOSS_APPROACH' || gameState === 'BOSS_QUIZ') {
+            drawBoss(w / 2, runData.bossY + Math.sin(runData.bossBob) * 8);
+        }
+
+        // 6. Jogador
+        if (gameState !== 'MENU') {
+            drawPlayer(horizonY, h);
+        }
+
+        // 7. Partículas
+        runData.particles.forEach(p => {
+            ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+            ctx.fillStyle = p.color;
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+            ctx.fill();
+        });
+        ctx.globalAlpha = 1;
+
+        // 8. Flash de dano/escudo
+        if (runData.flashTimer > 0 && runData.flashColor) {
+            ctx.fillStyle = runData.flashColor;
+            ctx.fillRect(0, 0, w, h);
+        }
+
+        ctx.restore();
+    }
+
+    function drawCheckeredLine(x, y, width, height) {
+        const cols = 12;
+        const cellW = width / cols;
+        for (let c = 0; c < cols; c++) {
+            ctx.fillStyle = c % 2 === 0 ? '#ffffff' : '#1e293b';
+            ctx.fillRect(x + c * cellW, y - height / 2, cellW, height);
+        }
+        ctx.strokeStyle = '#1e293b';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(x, y - height / 2, width, height);
+    }
+
+    function drawObstacle(obs, horizonY, h) {
+        const yNorm = Math.max(0, obs.yNorm);
+        const scale = 0.22 + yNorm * 0.88;
+        const x = getLaneScreenX(obs.visualLane, yNorm);
+        const y = horizonY + (h - horizonY) * yNorm;
+
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.scale(scale, scale);
+
+        // Sombra
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.35)';
+        ctx.beginPath();
+        ctx.ellipse(0, 6, 34, 12, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.lineWidth = 4;
+        ctx.strokeStyle = '#1e293b';
+
+        if (obs.type === 'low') {
+            // Barreira Baixa Vermelha ("▲ PULE")
+            ctx.fillStyle = '#ef4444';
+            ctx.beginPath();
+            ctx.roundRect(-36, -42, 72, 46, 10);
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.fillStyle = '#fef08a';
+            ctx.fillRect(-28, -32, 56, 10);
+            ctx.fillStyle = '#ffffff';
+            ctx.font = 'bold 16px Fredoka, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText('▲ PULE', 0, -9);
+        } else if (obs.type === 'high') {
+            // Pórtico Suspenso Azul ("▼ BAIXO")
+            ctx.fillStyle = '#475569';
+            ctx.fillRect(-38, -96, 10, 100);
+            ctx.strokeRect(-38, -96, 10, 100);
+            ctx.fillRect(28, -96, 10, 100);
+            ctx.strokeRect(28, -96, 10, 100);
+
+            ctx.fillStyle = '#0284c7';
+            ctx.beginPath();
+            ctx.roundRect(-42, -98, 84, 52, 10);
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.fillStyle = '#38bdf8';
+            ctx.fillRect(-34, -88, 68, 12);
+            ctx.fillStyle = '#ffffff';
+            ctx.font = 'bold 15px Fredoka, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText('▼ BAIXO', 0, -56);
+        } else {
+            // Vagão / Bloco Alto Amarelo
+            ctx.fillStyle = '#f59e0b';
+            ctx.beginPath();
+            ctx.roundRect(-38, -108, 76, 112, 14);
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.fillStyle = '#d97706';
+            ctx.beginPath();
+            ctx.roundRect(-34, -104, 68, 18, 8);
+            ctx.fill();
+
+            ctx.fillStyle = '#1e293b';
+            ctx.beginPath();
+            ctx.roundRect(-26, -78, 52, 32, 8);
+            ctx.fill();
+
+            ctx.fillStyle = '#fef08a';
+            ctx.beginPath();
+            ctx.arc(-20, -24, 7, 0, Math.PI * 2);
+            ctx.arc(20, -24, 7, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+        }
+
+        ctx.restore();
+    }
+
+    function drawPlayer(horizonY, h) {
+        if (runData.invulnTimer > 0 && Math.floor(runData.invulnTimer * 16) % 2 === 0) {
+            return;
+        }
+
+        const yNorm = 0.84;
+        const x = getLaneScreenX(player.visualLane, yNorm);
+        const groundY = horizonY + (h - horizonY) * yNorm;
+        const py = groundY - player.z;
+
+        const shadowScale = Math.max(0.45, 1 - player.z / 220);
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.35)';
+        ctx.beginPath();
+        ctx.ellipse(x, groundY + 8, 30 * shadowScale, 11 * shadowScale, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.save();
+        ctx.translate(x, py);
+
+        ctx.lineWidth = 4;
+        ctx.strokeStyle = '#1e293b';
+
+        if (player.isSliding && !player.isJumping) {
+            // Deslizando rente ao chão
+            ctx.fillStyle = '#1e293b';
+            ctx.beginPath();
+            ctx.roundRect(-28, -14, 56, 14, 7);
+            ctx.fill();
+
+            ctx.fillStyle = '#3b82f6';
+            ctx.beginPath();
+            ctx.roundRect(-24, -34, 48, 22, 10);
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.fillStyle = '#fde68a';
+            ctx.beginPath();
+            ctx.arc(0, -40, 15, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.fillStyle = '#ef4444';
+            ctx.beginPath();
+            ctx.roundRect(-15, -46, 30, 8, 4);
+            ctx.fill();
+            ctx.stroke();
+        } else {
+            // Correndo ou pulando
+            const bob = player.isJumping ? 0 : Math.abs(Math.sin(player.runCycle)) * 6;
+            const legSwing = player.isJumping ? 12 : Math.sin(player.runCycle) * 14;
+
+            ctx.fillStyle = '#1e293b';
+            ctx.beginPath();
+            ctx.roundRect(-16, -18 + legSwing * 0.4, 11, 22, 5);
+            ctx.roundRect(5, -18 - legSwing * 0.4, 11, 22, 5);
+            ctx.fill();
+
+            ctx.fillStyle = '#3b82f6';
+            ctx.beginPath();
+            ctx.roundRect(-22, -54 - bob, 44, 38, 12);
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.fillStyle = '#fbbf24';
+            ctx.font = 'bold 18px Fredoka, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText('√', 0, -29 - bob);
+
+            ctx.fillStyle = '#fde68a';
+            ctx.beginPath();
+            ctx.arc(0, -72 - bob, 20, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.fillStyle = '#ef4444';
+            ctx.beginPath();
+            ctx.roundRect(-20, -80 - bob, 40, 10, 5);
+            ctx.fill();
+            ctx.stroke();
+        }
+
+        if (runData.hasShield) {
+            ctx.strokeStyle = '#38bdf8';
+            ctx.fillStyle = 'rgba(56, 189, 248, 0.22)';
+            ctx.lineWidth = 4;
+            ctx.beginPath();
+            ctx.arc(0, player.isSliding ? -26 : -45, 54, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+        }
+
+        ctx.restore();
+    }
+
+    function drawBoss(x, y) {
+        const cfg = DIFFICULTIES[runData.diff];
+        ctx.save();
+        ctx.translate(x, y);
+
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.4)';
+        ctx.beginPath();
+        ctx.ellipse(0, 68, 72, 20, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.lineWidth = 5;
+        ctx.strokeStyle = '#1e293b';
+
+        ctx.fillStyle = cfg.color;
+        ctx.beginPath();
+        ctx.roundRect(-64, -64, 128, 118, 24);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = '#fbbf24';
+        ctx.beginPath();
+        ctx.moveTo(-45, -64);
+        ctx.lineTo(-60, -96);
+        ctx.lineTo(-22, -64);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.moveTo(45, -64);
+        ctx.lineTo(60, -96);
+        ctx.lineTo(22, -64);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = '#1e293b';
+        ctx.beginPath();
+        ctx.roundRect(-46, -34, 92, 34, 12);
+        ctx.fill();
+
+        ctx.fillStyle = '#f43f5e';
+        ctx.beginPath();
+        ctx.arc(-22, -17, 9, 0, Math.PI * 2);
+        ctx.arc(22, -17, 9, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = '#ffffff';
+        ctx.font = 'bold 28px Fredoka, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(`√${runData.level * runData.level}`, 0, 36);
+
+        ctx.restore();
+    }
+
+    // =========================================================================
+    // 14. REGISTRO DE TODOS OS EVENTOS E INICIALIZAÇÃO IMEDIATA
+    // =========================================================================
+    function bindAllEvents() {
+        // Seleção de Dificuldade
+        document.querySelectorAll('.diff-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                AudioFX.click();
+                selectedDiff = btn.dataset.diff;
+                selectedLevel = saveState.unlocked[selectedDiff] || 1;
+                updateMenuUI();
+            });
+        });
+
+        // Botão Iniciar Jogo
+        document.getElementById('btn-start-game').addEventListener('click', () => {
+            AudioFX.click();
+            startLevel(selectedDiff, selectedLevel);
+        });
+
+        // Botões de Som
+        const handleMuteToggle = () => {
+            const isMuted = AudioFX.toggleMute();
+            const icon = isMuted ? '🔇' : '🔊';
+            document.getElementById('btn-mute-menu').textContent = icon;
+            document.getElementById('btn-mute-hud').textContent = icon;
+        };
+        document.getElementById('btn-mute-menu').addEventListener('click', handleMuteToggle);
+        document.getElementById('btn-mute-hud').addEventListener('click', handleMuteToggle);
+
+        // Botões de Navegação / Game Over / Vitória
+        document.getElementById('btn-exit-run').addEventListener('click', returnToMenu);
+        document.getElementById('btn-retry-level').addEventListener('click', () => {
+            AudioFX.click();
+            startLevel(runData.diff, runData.level);
+        });
+        document.getElementById('btn-gameover-menu').addEventListener('click', returnToMenu);
+        document.getElementById('btn-champion-menu').addEventListener('click', returnToMenu);
+
+        // Botão de Dica no Quiz
+        document.getElementById('btn-use-hint').addEventListener('click', useMathHint);
+
+        // Controles na Tela (Touch + Mouse)
+        const bindControlBtn = (id, actionFn) => {
+            const el = document.getElementById(id);
+            el.addEventListener('pointerdown', (e) => {
+                e.preventDefault();
+                actionFn();
+            });
+        };
+        bindControlBtn('btn-left', moveLeft);
+        bindControlBtn('btn-right', moveRight);
+        bindControlBtn('btn-jump', triggerJump);
+        bindControlBtn('btn-slide', triggerSlide);
+
+        // Controles de Teclado
+        window.addEventListener('keydown', (e) => {
+            if (gameState !== 'RUNNING') return;
+            if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') {
+                e.preventDefault();
+                moveLeft();
+            } else if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') {
+                e.preventDefault();
+                moveRight();
+            } else if (e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W' || e.key === ' ') {
+                e.preventDefault();
+                triggerJump();
+            } else if (e.key === 'ArrowDown' || e.key === 's' || e.key === 'S') {
+                e.preventDefault();
+                triggerSlide();
+            }
+        });
+
+        // Gestos de Swipe no Canvas (alternativa extra no mobile)
+        let touchStartX = 0;
+        let touchStartY = 0;
+        canvas.addEventListener('touchstart', (e) => {
+            if (e.touches.length > 0) {
+                touchStartX = e.touches[0].clientX;
+                touchStartY = e.touches[0].clientY;
+            }
+        }, { passive: true });
+
+        canvas.addEventListener('touchend', (e) => {
+            if (gameState !== 'RUNNING' || e.changedTouches.length === 0) return;
+            const dx = e.changedTouches[0].clientX - touchStartX;
+            const dy = e.changedTouches[0].clientY - touchStartY;
+            if (Math.abs(dx) < 25 && Math.abs(dy) < 25) return;
+
+            if (Math.abs(dx) > Math.abs(dy)) {
+                if (dx < 0) moveLeft();
+                else moveRight();
+            } else {
+                if (dy < 0) triggerJump();
+                else triggerSlide();
+            }
+        }, { passive: true });
+
+        window.addEventListener('resize', resizeCanvas);
+    }
+
+    function gameLoop(timestamp) {
+        if (!lastTime) lastTime = timestamp;
+        const dt = Math.min(0.05, (timestamp - lastTime) / 1000);
+        lastTime = timestamp;
+
+        update(dt);
+        draw();
+
+        requestAnimationFrame(gameLoop);
+    }
+
+    // Boot imediato assim que o DOM estiver pronto
+    function boot() {
+        loadProgress();
+        resizeCanvas();
+        initClouds();
+        bindAllEvents();
+        updateMenuUI();
+        requestAnimationFrame(gameLoop);
+    }
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', boot);
+    } else {
+        boot();
+    }
+})();
+</script>
+</body>
+</html>
